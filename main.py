@@ -14,7 +14,7 @@ import httpx
 
 from config import (
     load_models, add_model, update_model, delete_model,
-    get_stats, update_stats, add_log, get_logs,
+    get_stats, update_stats, reset_stats, add_log, get_logs,
     save_active_index, stats as global_stats,
     PROVIDER_PRESETS,
 )
@@ -126,9 +126,34 @@ async def get_statistics():
     }
 
 
+@app.post("/api/stats/reset")
+async def reset_statistics():
+    from config import reset_stats, get_stats
+    reset_stats()
+    return {"ok": True, "stats": get_stats()}
+
+
 @app.get("/api/logs")
 async def get_logs_api():
     return {"logs": get_logs()}
+
+
+@app.get("/api/export")
+async def export_config():
+    """导出配置（不含 API Key）"""
+    from config import export_models
+    return export_models()
+
+
+@app.post("/api/import")
+async def import_config(request: Request):
+    """导入配置"""
+    from config import import_models
+    body = await request.json()
+    data = body.get("data", {})
+    api_keys = body.get("api_keys", {})
+    count = import_models(data, api_keys)
+    return {"ok": True, "imported": count}
 
 
 # ========== 代理核心 ==========

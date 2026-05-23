@@ -1,6 +1,7 @@
 import json
 import os
 from dataclasses import dataclass, asdict
+from datetime import datetime
 
 CONFIG_DIR = os.path.join(os.path.expanduser("~"), "Documents", "zhongzhuan")
 CONFIG_FILE = os.path.join(CONFIG_DIR, "models.json")
@@ -73,6 +74,13 @@ def update_stats(input_tokens: int = 0, output_tokens: int = 0):
     stats["total_requests"] += 1
     stats["total_input_tokens"] += input_tokens
     stats["total_output_tokens"] += output_tokens
+
+
+def reset_stats():
+    """重置统计数据"""
+    stats["total_requests"] = 0
+    stats["total_input_tokens"] = 0
+    stats["total_output_tokens"] = 0
 
 
 def get_logs() -> list:
@@ -239,3 +247,42 @@ def delete_model(index: int) -> bool:
             save_active_index(stats["active_index"])
         return True
     return False
+
+
+def export_models() -> dict:
+    """导出所有模型配置（不含真实 API Key）"""
+    models = load_models()
+    return {
+        "version": "1.0",
+        "exported_at": datetime.now().isoformat(),
+        "models": [
+            {
+                "remark": m.remark,
+                "model": m.model,
+                "api_url": m.api_url,
+                "provider": m.provider,
+                "system_prompt": m.system_prompt,
+                "show_reasoning": m.show_reasoning,
+                # 不导出 api_key
+            }
+            for m in models
+        ]
+    }
+
+
+def import_models(data: dict, api_keys: dict) -> int:
+    """导入模型配置，api_keys 是 {index: "api_key"} 映射"""
+    imported = 0
+    for i, m in enumerate(data.get("models", [])):
+        api_key = api_keys.get(i, "")
+        add_model(
+            remark=m.get("remark", ""),
+            model=m.get("model", ""),
+            api_url=m.get("api_url", ""),
+            api_key=api_key,
+            provider=m.get("provider", "generic"),
+            system_prompt=m.get("system_prompt", ""),
+            show_reasoning=m.get("show_reasoning", False),
+        )
+        imported += 1
+    return imported

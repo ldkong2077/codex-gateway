@@ -67,52 +67,88 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 
 .checkbox-group { display: flex; align-items: center; gap: 8px; }
 .checkbox-group input[type="checkbox"] { width: 16px; height: 16px; }
+
+.report-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.report-item { text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px; }
+.report-label { font-size: 13px; color: #666; margin-bottom: 8px; }
+.report-value { font-size: 32px; font-weight: 700; color: #1a1a1a; }
 </style>
 </head>
 <body>
 <div class="container">
   <div class="header">
-    <h1>codex-gateway</h1>
-    <button class="btn btn-secondary" onclick="showAddModal()">+ 添加模型</button>
+    <h1 id="headerTitle">codex-gateway</h1>
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <button class="btn btn-secondary btn-sm" onclick="toggleLanguage()" id="langToggleBtn">EN / 中文</button>
+      <button class="btn btn-secondary" onclick="exportConfig()">导出配置</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">导入配置</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importConfig(this)">
+      <button class="btn btn-primary" onclick="showAddModal()" id="addModelBtn">+ 添加模型</button>
+    </div>
   </div>
 
   <div class="status-bar">
     <div class="status-dot" id="statusDot"></div>
-    <div class="status-text">当前模型：<strong id="currentModel">加载中...</strong></div>
+    <div class="status-text"><span id="currentModelLabel">当前模型：</span><strong id="currentModel">加载中...</strong></div>
   </div>
 
   <div class="stats-grid">
     <div class="stat-item">
       <div class="stat-value" id="statRequests">0</div>
-      <div class="stat-label">调用次数</div>
+      <div class="stat-label" id="labelRequests">调用次数</div>
     </div>
     <div class="stat-item">
       <div class="stat-value" id="statInputTokens">0</div>
-      <div class="stat-label">输入 Tokens</div>
+      <div class="stat-label" id="labelInputTokens">输入 Tokens</div>
     </div>
     <div class="stat-item">
       <div class="stat-value" id="statOutputTokens">0</div>
-      <div class="stat-label">输出 Tokens</div>
+      <div class="stat-label" id="labelOutputTokens">输出 Tokens</div>
     </div>
   </div>
 
   <div class="card">
     <div class="card-title">
-      模型列表
-      <button class="btn btn-secondary btn-sm" onclick="refreshModels()">刷新</button>
+      <span id="usageReportTitle">使用报表</span>
+      <button class="btn btn-secondary btn-sm" onclick="resetStats()" id="resetStatsBtn">重置统计</button>
+    </div>
+    <div class="report-grid">
+      <div class="report-item">
+        <div class="report-label" id="reportRequestsLabel">总请求数</div>
+        <div class="report-value" id="reportRequests">0</div>
+      </div>
+      <div class="report-item">
+        <div class="report-label" id="reportInputTokensLabel">输入 Tokens</div>
+        <div class="report-value" id="reportInputTokens">0</div>
+      </div>
+      <div class="report-item">
+        <div class="report-label" id="reportOutputTokensLabel">输出 Tokens</div>
+        <div class="report-value" id="reportOutputTokens">0</div>
+      </div>
+      <div class="report-item">
+        <div class="report-label" id="reportTotalTokensLabel">总 Tokens</div>
+        <div class="report-value" id="reportTotalTokens">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span id="modelListTitle">模型列表</span>
+      <button class="btn btn-secondary btn-sm" onclick="refreshModels()" id="refreshModelsBtn">刷新</button>
     </div>
     <div class="model-list" id="modelList">
-      <div style="text-align:center;color:#888;padding:20px;">加载中...</div>
+      <div style="text-align:center;color:#888;padding:20px;" id="modelLoading">加载中...</div>
     </div>
   </div>
 
   <div class="card">
     <div class="card-title">
-      最近请求日志
-      <button class="btn btn-secondary btn-sm" onclick="loadLogs()">刷新</button>
+      <span id="recentLogsTitle">最近请求日志</span>
+      <button class="btn btn-secondary btn-sm" onclick="loadLogs()" id="refreshLogsBtn">刷新</button>
     </div>
     <div class="log-list" id="logList">
-      <div style="text-align:center;color:#888;padding:20px;">暂无日志</div>
+      <div style="text-align:center;color:#888;padding:20px;" id="noLogs">暂无日志</div>
     </div>
   </div>
 </div>
@@ -123,12 +159,12 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     <h2 id="modalTitle">添加模型</h2>
     <input type="hidden" id="editIndex">
     <div class="form-group">
-      <label>显示名称</label>
+      <label id="labelRemark">显示名称</label>
       <input type="text" id="fieldRemark" placeholder="例如：DeepSeek Chat">
     </div>
 	    <div class="form-row">
 	      <div class="form-group">
-	        <label>厂商类型</label>
+	        <label id="labelProvider">厂商类型</label>
 	        <select id="fieldProvider" onchange="onProviderChange()">
 	          <optgroup label="云服务">
 	            <option value="deepseek">DeepSeek</option>
@@ -144,7 +180,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 	        </select>
 	      </div>
 	      <div class="form-group">
-	        <label>显示思考过程</label>
+	        <label id="labelShowReasoning">显示思考过程</label>
 	        <select id="fieldShowReasoning">
           <option value="false">否</option>
           <option value="true">是</option>
@@ -152,7 +188,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
       </div>
 	    </div>
 	    <div class="form-group">
-	      <label>模型名称</label>
+	      <label id="labelModel">模型名称</label>
 	      <input type="text" id="fieldModel" list="modelSuggestions" placeholder="deepseek-v4-flash">
 	      <datalist id="modelSuggestions">
 	        <option value="deepseek-v4-flash"></option>
@@ -160,25 +196,229 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 	      </datalist>
 	    </div>
 	    <div class="form-group">
-	      <label>API 地址（域名）<span id="apiUrlHint" style="font-weight:normal;color:#888;"></span></label>
+	      <label id="labelApiUrl">API 地址（域名）<span id="apiUrlHint" style="font-weight:normal;color:#888;"></span></label>
 	      <input type="text" id="fieldApiUrl" placeholder="https://api.deepseek.com">
     </div>
     <div class="form-group">
-      <label>API Key<span id="apiKeyHint" style="font-weight:normal;color:#888;"></span></label>
+      <label id="labelApiKey">API Key<span id="apiKeyHint" style="font-weight:normal;color:#888;"></span></label>
       <input type="password" id="fieldApiKey" placeholder="sk-...">
     </div>
     <div class="form-group">
-      <label>自定义系统提示词（留空使用原样）</label>
+      <label id="labelSystemPrompt">自定义系统提示词（留空使用原样）</label>
       <textarea id="fieldSystemPrompt" placeholder="可选，自定义系统提示词"></textarea>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-secondary" onclick="closeModal()">取消</button>
-      <button class="btn btn-primary" onclick="saveModel()">保存</button>
+      <button class="btn btn-secondary" onclick="closeModal()" id="cancelBtn">取消</button>
+      <button class="btn btn-primary" onclick="saveModel()" id="saveBtn">保存</button>
     </div>
   </div>
 </div>
 
 <script>
+// Internationalization
+const i18n = {
+  zh: {
+    title: 'codex-gateway - Codex 模型网关',
+    currentModel: '当前模型',
+    loading: '加载中...',
+    notSelected: '未选择',
+    addModel: '添加模型',
+    editModel: '编辑模型',
+    modelList: '模型列表',
+    recentLogs: '最近请求日志',
+    usageReport: '使用报表',
+    requestCount: '调用次数',
+    inputTokens: '输入 Tokens',
+    outputTokens: '输出 Tokens',
+    totalTokens: '总 Tokens',
+    refresh: '刷新',
+    noModels: '暂无模型，请添加',
+    noLogs: '暂无日志',
+    labelRemark: '显示名称',
+    labelProvider: '厂商类型',
+    labelShowReasoning: '显示思考过程',
+    labelModel: '模型名称',
+    labelApiUrl: 'API 地址（域名）',
+    labelApiKey: 'API Key',
+    labelSystemPrompt: '自定义系统提示词（留空使用原样）',
+    cancel: '取消',
+    save: '保存',
+    cloudService: '云服务',
+    localModel: '本地模型',
+    apiUrlHintModifiable: '（可修改）',
+    apiUrlHintFixed: '（预填，不可修改）',
+    apiKeyHintOptional: '（可选，留空）',
+    apiKeyHintRequired: '（必填）',
+    confirmDelete: '确认删除？',
+    deleteFailed: '删除失败',
+    fillComplete: '请填写完整',
+    modelNotInPreset: '模型不在预设列表中，请检查厂商和模型名称',
+    saveFailed: '保存失败',
+    edit: '编辑',
+    delete: '删除',
+    resetStats: '重置统计',
+    confirmReset: '确认重置所有统计数据？',
+    resetSuccess: '已重置',
+    resetFailed: '重置失败',
+    totalRequests: '总请求数',
+    placeholderRemark: '例如：DeepSeek Chat',
+    placeholderModel: 'deepseek-v4-flash',
+    placeholderApiUrl: 'https://api.deepseek.com',
+    placeholderApiKey: 'sk-...',
+    placeholderSystemPrompt: '可选，自定义系统提示词',
+    optionNo: '否',
+    optionYes: '是',
+    exportConfig: '导出配置',
+    importConfig: '导入配置',
+    exportFailed: '导出失败',
+    importFailed: '导入失败',
+    importSuccess: '导入成功',
+    enterApiKey: '请输入 API Key（所有模型共用）:',
+    models: '个模型',
+  },
+  en: {
+    title: 'codex-gateway - Codex Model Gateway',
+    currentModel: 'Current Model',
+    loading: 'Loading...',
+    notSelected: 'Not Selected',
+    addModel: 'Add Model',
+    editModel: 'Edit Model',
+    modelList: 'Model List',
+    recentLogs: 'Recent Logs',
+    usageReport: 'Usage Report',
+    requestCount: 'Requests',
+    inputTokens: 'Input Tokens',
+    outputTokens: 'Output Tokens',
+    totalTokens: 'Total Tokens',
+    refresh: 'Refresh',
+    noModels: 'No models, please add',
+    noLogs: 'No logs',
+    labelRemark: 'Display Name',
+    labelProvider: 'Provider',
+    labelShowReasoning: 'Show Reasoning',
+    labelModel: 'Model Name',
+    labelApiUrl: 'API URL (domain)',
+    labelApiKey: 'API Key',
+    labelSystemPrompt: 'Custom System Prompt (leave empty to use default)',
+    cancel: 'Cancel',
+    save: 'Save',
+    cloudService: 'Cloud Service',
+    localModel: 'Local Model',
+    apiUrlHintModifiable: '(modifiable)',
+    apiUrlHintFixed: '(prefilled, not modifiable)',
+    apiKeyHintOptional: '(optional, leave empty)',
+    apiKeyHintRequired: '(required)',
+    confirmDelete: 'Confirm delete?',
+    deleteFailed: 'Delete failed',
+    fillComplete: 'Please fill in all required fields',
+    modelNotInPreset: 'Model not in preset list, check provider and model name',
+    saveFailed: 'Save failed',
+    edit: 'Edit',
+    delete: 'Delete',
+    resetStats: 'Reset Stats',
+    confirmReset: 'Confirm reset all statistics?',
+    resetSuccess: 'Reset complete',
+    resetFailed: 'Reset failed',
+    totalRequests: 'Total Requests',
+    placeholderRemark: 'e.g., DeepSeek Chat',
+    placeholderModel: 'deepseek-v4-flash',
+    placeholderApiUrl: 'https://api.deepseek.com',
+    placeholderApiKey: 'sk-...',
+    placeholderSystemPrompt: 'Optional, custom system prompt',
+    optionNo: 'No',
+    optionYes: 'Yes',
+    exportConfig: 'Export Config',
+    importConfig: 'Import Config',
+    exportFailed: 'Export failed',
+    importFailed: 'Import failed',
+    importSuccess: 'Import success',
+    enterApiKey: 'Enter API Key (shared by all models):',
+    models: 'models',
+  }
+};
+
+let currentLang = 'zh';
+
+function t(key) {
+  return i18n[currentLang][key] || key;
+}
+
+function toggleLanguage() {
+  currentLang = currentLang === 'zh' ? 'en' : 'zh';
+  document.documentElement.lang = currentLang;
+  updateUIText();
+}
+
+function updateUIText() {
+  document.title = t('title');
+  document.getElementById('headerTitle').textContent = 'codex-gateway';
+  document.getElementById('currentModelLabel').textContent = t('currentModel') + '：';
+  document.getElementById('labelRequests').textContent = t('requestCount');
+  document.getElementById('labelInputTokens').textContent = t('inputTokens');
+  document.getElementById('labelOutputTokens').textContent = t('outputTokens');
+  document.getElementById('usageReportTitle').textContent = t('usageReport');
+  document.getElementById('resetStatsBtn').textContent = t('resetStats');
+  document.getElementById('modelListTitle').textContent = t('modelList');
+  document.getElementById('recentLogsTitle').textContent = t('recentLogs');
+  document.getElementById('modelLoading').textContent = t('loading');
+  document.getElementById('noLogs').textContent = t('noLogs');
+  document.getElementById('labelRemark').textContent = t('labelRemark');
+  document.getElementById('labelProvider').textContent = t('labelProvider');
+  document.getElementById('labelShowReasoning').textContent = t('labelShowReasoning');
+  document.getElementById('labelModel').textContent = t('labelModel');
+  document.getElementById('labelApiUrl').innerHTML = t('labelApiUrl') + ' <span id="apiUrlHint" style="font-weight:normal;color:#888;"></span>';
+  document.getElementById('labelApiKey').innerHTML = t('labelApiKey') + '<span id="apiKeyHint" style="font-weight:normal;color:#888;"></span>';
+  document.getElementById('labelSystemPrompt').textContent = t('labelSystemPrompt');
+  document.getElementById('cancelBtn').textContent = t('cancel');
+  document.getElementById('saveBtn').textContent = t('save');
+
+  // Update report labels
+  document.getElementById('reportRequestsLabel').textContent = t('totalRequests');
+  document.getElementById('reportInputTokensLabel').textContent = t('inputTokens');
+  document.getElementById('reportOutputTokensLabel').textContent = t('outputTokens');
+  document.getElementById('reportTotalTokensLabel').textContent = t('totalTokens');
+
+  // Update optgroup labels
+  const providerSelect = document.getElementById('fieldProvider');
+  if (providerSelect) {
+    const optgroups = providerSelect.querySelectorAll('optgroup');
+    if (optgroups[0]) optgroups[0].label = t('cloudService');
+    if (optgroups[1]) optgroups[1].label = t('localModel');
+  }
+
+  // Update select options for show reasoning
+  const showReasoningSelect = document.getElementById('fieldShowReasoning');
+  if (showReasoningSelect) {
+    showReasoningSelect.options[0].textContent = t('optionNo');
+    showReasoningSelect.options[1].textContent = t('optionYes');
+  }
+
+  // Update placeholders
+  document.getElementById('fieldRemark').placeholder = t('placeholderRemark');
+  document.getElementById('fieldModel').placeholder = t('placeholderModel');
+  document.getElementById('fieldApiUrl').placeholder = t('placeholderApiUrl');
+  document.getElementById('fieldApiKey').placeholder = t('placeholderApiKey');
+  document.getElementById('fieldSystemPrompt').placeholder = t('placeholderSystemPrompt');
+
+  // Update status text if not selected
+  if (activeIndex < 0) {
+    document.getElementById('currentModel').textContent = t('notSelected');
+  }
+
+  // Re-render models and logs to update their text
+  renderModels();
+  loadLogs();
+
+  // Update modal title if open
+  const modalTitle = document.getElementById('modalTitle');
+  if (modalTitle && document.getElementById('modelModal').classList.contains('show')) {
+    modalTitle.textContent = document.getElementById('editIndex').value === '' ? t('addModel') : t('editModel');
+  }
+
+  // Update report display
+  updateReport();
+}
+
 let models = [];
 let activeIndex = -1;
 let providers = {
@@ -188,7 +428,7 @@ let providers = {
   ollama: { name: 'Ollama', default_api_base: 'http://localhost:11434', models: [] },
   lmstudio: { name: 'LM Studio', default_api_base: 'http://localhost:1234', models: [] },
   jan: { name: 'Jan', default_api_base: 'http://localhost:1337', models: [] },
-  generic: { name: 'OpenAI 兼容', default_api_base: '', models: [] },
+  generic: { name: 'OpenAI Compatible', default_api_base: '', models: [] },
 };
 
 async function refreshModels() {
@@ -210,7 +450,7 @@ async function refreshModels() {
 function renderModels() {
   const el = document.getElementById('modelList');
   if (!models.length) {
-    el.innerHTML = '<div style="text-align:center;color:#888;padding:20px;">暂无模型，请添加</div>';
+    el.innerHTML = `<div style="text-align:center;color:#888;padding:20px;">${t('noModels')}</div>`;
     return;
   }
   el.innerHTML = models.map((m, i) => `
@@ -219,8 +459,8 @@ function renderModels() {
 	      <span class="model-tag">${providerLabel(m.provider)}</span>
 	      <span class="model-tag">${m.model}</span>
       <div class="actions" onclick="event.stopPropagation()">
-        <button class="btn btn-secondary btn-sm" onclick="showEditModal(${i})">编辑</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteModel(${i})">删除</button>
+        <button class="btn btn-secondary btn-sm" onclick="showEditModal(${i})">${t('edit')}</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteModel(${i})">${t('delete')}</button>
       </div>
     </div>
   `).join('');
@@ -234,12 +474,12 @@ function updateStatus() {
     text.textContent = models[activeIndex].remark + ' (' + models[activeIndex].model + ')';
   } else {
     dot.className = 'status-dot';
-    text.textContent = '未选择';
+    text.textContent = t('notSelected');
   }
 }
 
 function providerLabel(provider) {
-  return providers[provider]?.name || provider || 'OpenAI 兼容';
+  return providers[provider]?.name || provider || 'OpenAI Compatible';
 }
 
 function updateProviderOptions() {
@@ -248,11 +488,11 @@ function updateProviderOptions() {
   const selected = field.value;
   const cloudProviders = ['deepseek', 'minimax', 'glm', 'generic'];
   const localProviders = ['ollama', 'lmstudio', 'jan'];
-  let html = '<optgroup label="云服务">';
+  let html = `<optgroup label="${t('cloudService')}">`;
   cloudProviders.forEach(key => {
     if (providers[key]) html += `<option value="${key}">${providers[key].name}</option>`;
   });
-  html += '</optgroup><optgroup label="本地模型">';
+  html += `</optgroup><optgroup label="${t('localModel')}">`;
   localProviders.forEach(key => {
     if (providers[key]) html += `<option value="${key}">${providers[key].name}</option>`;
   });
@@ -281,8 +521,8 @@ function onProviderChange() {
   if (firstModel) modelField.value = firstModel;
   if (preset.default_api_base) apiField.value = preset.default_api_base;
   const isLocal = ['ollama', 'lmstudio', 'jan'].includes(provider);
-  apiUrlHint.textContent = isLocal ? '（可修改）' : '（预填，不可修改）';
-  apiKeyHint.textContent = isLocal ? '（可选，留空）' : '（必填）';
+  apiUrlHint.textContent = isLocal ? t('apiUrlHintModifiable') : t('apiUrlHintFixed');
+  apiKeyHint.textContent = isLocal ? t('apiKeyHintOptional') : t('apiKeyHintRequired');
 }
 
 async function switchModel(index) {
@@ -298,7 +538,7 @@ async function switchModel(index) {
 }
 
 function showAddModal() {
-  document.getElementById('modalTitle').textContent = '添加模型';
+  document.getElementById('modalTitle').textContent = t('addModel');
   document.getElementById('editIndex').value = '';
   updateProviderOptions();
   document.getElementById('fieldProvider').value = 'deepseek';
@@ -315,7 +555,7 @@ function showAddModal() {
 
 function showEditModal(index) {
   const m = models[index];
-  document.getElementById('modalTitle').textContent = '编辑模型';
+  document.getElementById('modalTitle').textContent = t('editModel');
   document.getElementById('editIndex').value = index;
   updateProviderOptions();
   document.getElementById('fieldProvider').value = m.provider || 'generic';
@@ -348,14 +588,14 @@ async function saveModel() {
     show_reasoning: document.getElementById('fieldShowReasoning').value === 'true',
   };
   if (!payload.remark || !payload.model || !payload.api_url || (!isLocal && !payload.api_key)) {
-    alert('请填写完整');
+    alert(t('fillComplete'));
     return;
   }
-	  const providerModels = providers[payload.provider]?.models || [];
-	  if (providerModels.length && !providerModels.includes(payload.model)) {
-	    alert('模型不在预设列表中，请检查厂商和模型名称');
-	    return;
-	  }
+  const providerModels = providers[payload.provider]?.models || [];
+  if (providerModels.length && !providerModels.includes(payload.model)) {
+    alert(t('modelNotInPreset'));
+    return;
+  }
   const url = idx === '' ? '/api/models' : `/api/models/${idx}`;
   const method = idx === '' ? 'POST' : 'PUT';
   try {
@@ -366,25 +606,25 @@ async function saveModel() {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || '保存失败');
+      throw new Error(data.error || t('saveFailed'));
     }
     closeModal();
     refreshModels();
     loadStats();
   } catch (e) {
     console.error(e);
-    alert(e.message || '保存失败');
+    alert(e.message || t('saveFailed'));
   }
 }
 
 async function deleteModel(index) {
-  if (!confirm('确认删除？')) return;
+  if (!confirm(t('confirmDelete'))) return;
   try {
     await fetch(`/api/models/${index}`, { method: 'DELETE' });
     refreshModels();
   } catch (e) {
     console.error(e);
-    alert('删除失败');
+    alert(t('deleteFailed'));
   }
 }
 
@@ -395,7 +635,30 @@ async function loadStats() {
     document.getElementById('statRequests').textContent = data.total_requests ?? 0;
     document.getElementById('statInputTokens').textContent = data.total_input_tokens ?? 0;
     document.getElementById('statOutputTokens').textContent = data.total_output_tokens ?? 0;
+    updateReport();
   } catch (e) {}
+}
+
+function updateReport() {
+  document.getElementById('reportRequests').textContent = document.getElementById('statRequests').textContent;
+  document.getElementById('reportInputTokens').textContent = document.getElementById('statInputTokens').textContent;
+  document.getElementById('reportOutputTokens').textContent = document.getElementById('statOutputTokens').textContent;
+  const total = parseInt(document.getElementById('statInputTokens').textContent || 0) +
+                parseInt(document.getElementById('statOutputTokens').textContent || 0);
+  document.getElementById('reportTotalTokens').textContent = total.toLocaleString();
+}
+
+async function resetStats() {
+  if (!confirm(t('confirmReset'))) return;
+  try {
+    const res = await fetch('/api/stats/reset', {method: 'POST'});
+    const data = await res.json();
+    loadStats();
+    updateReport();
+    alert(t('resetSuccess'));
+  } catch (e) {
+    alert(t('resetFailed'));
+  }
 }
 
 async function loadLogs() {
@@ -404,7 +667,7 @@ async function loadLogs() {
     const data = await res.json();
     const el = document.getElementById('logList');
     if (!data.logs || !data.logs.length) {
-      el.innerHTML = '<div style="text-align:center;color:#888;padding:20px;">暂无日志</div>';
+      el.innerHTML = `<div style="text-align:center;color:#888;padding:20px;">${t('noLogs')}</div>`;
       return;
     }
     el.innerHTML = data.logs.map(l => `
@@ -420,8 +683,58 @@ async function loadLogs() {
 // 初始化
 refreshModels();
 loadStats();
+updateReport();
 loadLogs();
 setInterval(loadLogs, 5000);
+
+async function exportConfig() {
+  try {
+    const res = await fetch('/api/export');
+    const data = await res.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `codex-gateway-config-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    alert(t('exportFailed'));
+  }
+}
+
+async function importConfig(fileInput) {
+  const file = fileInput.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      // 提示用户输入 API Key
+      const apiKeys = {};
+      if (data.models && data.models.length > 0) {
+        const apiKey = prompt(t('enterApiKey'));
+        if (apiKey === null) return;
+        data.models.forEach((_, i) => apiKeys[i] = apiKey);
+      }
+
+      const res = await fetch('/api/import', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({data, api_keys: apiKeys})
+      });
+      const result = await res.json();
+      alert(`${t('importSuccess')}: ${result.imported} ${t('models')}`);
+      refreshModels();
+      loadStats();
+    } catch (e) {
+      alert(`${t('importFailed')}: ${e.message}`);
+    }
+  };
+  reader.readAsText(file);
+  fileInput.value = '';
+}
 </script>
 </body>
 </html>
