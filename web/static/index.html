@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>codex-gateway</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f5f5; color: #333; }
+.container { max-width: 900px; margin: 0 auto; padding: 20px; }
+
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.header h1 { font-size: 24px; color: #1a1a1a; }
+
+.card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card-title { font-size: 16px; font-weight: 600; color: #1a1a1a; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+
+.model-list { display: flex; flex-direction: column; gap: 8px; }
+.model-item { display: flex; align-items: center; padding: 12px 16px; border: 1px solid #e5e5e5; border-radius: 8px; cursor: pointer; transition: all 0.15s; }
+.model-item:hover { border-color: #3b82f6; background: #f8fafc; }
+.model-item.active { border-color: #3b82f6; background: #eff6ff; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+.model-item .name { font-weight: 500; flex: 1; }
+.model-item .model-tag { font-size: 12px; color: #666; background: #f0f0f0; padding: 2px 8px; border-radius: 4px; }
+.model-item .actions { display: flex; gap: 8px; opacity: 0; transition: opacity 0.15s; }
+.model-item:hover .actions { opacity: 1; }
+
+.btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.15s; }
+.btn-primary { background: #3b82f6; color: #fff; }
+.btn-primary:hover { background: #2563eb; }
+.btn-danger { background: #ef4444; color: #fff; }
+.btn-danger:hover { background: #dc2626; }
+.btn-secondary { background: #f0f0f0; color: #333; }
+.btn-secondary:hover { background: #e0e0e0; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; color: #374151; }
+.form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; transition: border-color 0.15s; }
+.form-group input:focus, .form-group textarea:focus { outline: none; border-color: #3b82f6; }
+.form-group textarea { resize: vertical; min-height: 80px; font-family: inherit; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; }
+.modal-overlay.show { display: flex; }
+.modal { background: #fff; border-radius: 12px; padding: 24px; width: 480px; max-width: 90%; max-height: 90vh; overflow-y: auto; }
+.modal h2 { font-size: 18px; margin-bottom: 20px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.stat-item { text-align: center; padding: 16px; background: #f8fafc; border-radius: 8px; }
+.stat-value { font-size: 28px; font-weight: 700; color: #1a1a1a; }
+.stat-label { font-size: 13px; color: #666; margin-top: 4px; }
+
+.log-list { max-height: 300px; overflow-y: auto; font-family: "SF Mono", Monaco, monospace; font-size: 12px; }
+.log-item { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; }
+.log-item:last-child { border-bottom: none; }
+.log-item .log-time { color: #888; margin-right: 8px; }
+.log-item .log-model { background: #eef2ff; color: #3b82f6; padding: 1px 4px; border-radius: 3px; margin-right: 8px; }
+.log-item.error { background: #fef2f2; }
+.log-item.error .log-msg { color: #dc2626; }
+
+.status-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: #fff; border-radius: 8px; border: 1px solid #e5e5e5; margin-bottom: 16px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+.status-dot.active { background: #22c55e; }
+.status-text { font-size: 14px; flex: 1; }
+.status-text strong { color: #1a1a1a; }
+
+.checkbox-group { display: flex; align-items: center; gap: 8px; }
+.checkbox-group input[type="checkbox"] { width: 16px; height: 16px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>codex-gateway</h1>
+    <button class="btn btn-secondary" onclick="showAddModal()">+ 添加模型</button>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <div class="status-text">当前模型：<strong id="currentModel">加载中...</strong></div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-item">
+      <div class="stat-value" id="statRequests">0</div>
+      <div class="stat-label">调用次数</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statInputTokens">0</div>
+      <div class="stat-label">输入 Tokens</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statOutputTokens">0</div>
+      <div class="stat-label">输出 Tokens</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      模型列表
+      <button class="btn btn-secondary btn-sm" onclick="refreshModels()">刷新</button>
+    </div>
+    <div class="model-list" id="modelList">
+      <div style="text-align:center;color:#888;padding:20px;">加载中...</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      最近请求日志
+      <button class="btn btn-secondary btn-sm" onclick="loadLogs()">刷新</button>
+    </div>
+    <div class="log-list" id="logList">
+      <div style="text-align:center;color:#888;padding:20px;">暂无日志</div>
+    </div>
+  </div>
+</div>
+
+<!-- 添加/编辑模型弹窗 -->
+<div class="modal-overlay" id="modelModal">
+  <div class="modal">
+    <h2 id="modalTitle">添加模型</h2>
+    <input type="hidden" id="editIndex">
+    <div class="form-group">
+      <label>显示名称</label>
+      <input type="text" id="fieldRemark" placeholder="例如：DeepSeek Chat">
+    </div>
+	    <div class="form-row">
+	      <div class="form-group">
+	        <label>厂商类型</label>
+	        <select id="fieldProvider" onchange="onProviderChange()">
+	          <optgroup label="云服务">
+	            <option value="deepseek">DeepSeek</option>
+	            <option value="minimax">MiniMax</option>
+	            <option value="glm">GLM</option>
+	            <option value="generic">OpenAI</option>
+	          </optgroup>
+	          <optgroup label="本地模型">
+	            <option value="ollama">Ollama</option>
+	            <option value="lmstudio">LM Studio</option>
+	            <option value="jan">Jan</option>
+	          </optgroup>
+	        </select>
+	      </div>
+	      <div class="form-group">
+	        <label>显示思考过程</label>
+	        <select id="fieldShowReasoning">
+          <option value="false">否</option>
+          <option value="true">是</option>
+        </select>
+      </div>
+	    </div>
+	    <div class="form-group">
+	      <label>模型名称</label>
+	      <input type="text" id="fieldModel" list="modelSuggestions" placeholder="deepseek-v4-flash">
+	      <datalist id="modelSuggestions">
+	        <option value="deepseek-v4-flash"></option>
+	        <option value="deepseek-v4-pro"></option>
+	      </datalist>
+	    </div>
+	    <div class="form-group">
+	      <label>API 地址（域名）<span id="apiUrlHint" style="font-weight:normal;color:#888;"></span></label>
+	      <input type="text" id="fieldApiUrl" placeholder="https://api.deepseek.com">
+    </div>
+    <div class="form-group">
+      <label>API Key<span id="apiKeyHint" style="font-weight:normal;color:#888;"></span></label>
+      <input type="password" id="fieldApiKey" placeholder="sk-...">
+    </div>
+    <div class="form-group">
+      <label>自定义系统提示词（留空使用原样）</label>
+      <textarea id="fieldSystemPrompt" placeholder="可选，自定义系统提示词"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveModel()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let models = [];
+let activeIndex = -1;
+let providers = {
+  deepseek: { name: 'DeepSeek', default_api_base: 'https://api.deepseek.com', models: ['deepseek-v4-flash', 'deepseek-v4-pro'] },
+  minimax: { name: 'MiniMax', default_api_base: 'https://api.minimaxi.com', models: [] },
+  glm: { name: 'GLM', default_api_base: 'https://open.bigmodel.cn/api/paas', models: [] },
+  ollama: { name: 'Ollama', default_api_base: 'http://localhost:11434', models: [] },
+  lmstudio: { name: 'LM Studio', default_api_base: 'http://localhost:1234', models: [] },
+  jan: { name: 'Jan', default_api_base: 'http://localhost:1337', models: [] },
+  generic: { name: 'OpenAI 兼容', default_api_base: '', models: [] },
+};
+
+async function refreshModels() {
+  try {
+    const res = await fetch('/api/models');
+    const data = await res.json();
+    models = data.models || [];
+    activeIndex = data.active_index ?? -1;
+    providers = data.providers || providers;
+    updateProviderOptions();
+    updateModelSuggestions();
+    renderModels();
+    updateStatus();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function renderModels() {
+  const el = document.getElementById('modelList');
+  if (!models.length) {
+    el.innerHTML = '<div style="text-align:center;color:#888;padding:20px;">暂无模型，请添加</div>';
+    return;
+  }
+  el.innerHTML = models.map((m, i) => `
+    <div class="model-item ${i === activeIndex ? 'active' : ''}" onclick="switchModel(${i})">
+	      <span class="name">${m.remark}</span>
+	      <span class="model-tag">${providerLabel(m.provider)}</span>
+	      <span class="model-tag">${m.model}</span>
+      <div class="actions" onclick="event.stopPropagation()">
+        <button class="btn btn-secondary btn-sm" onclick="showEditModal(${i})">编辑</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteModel(${i})">删除</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateStatus() {
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('currentModel');
+  if (activeIndex >= 0 && models[activeIndex]) {
+    dot.className = 'status-dot active';
+    text.textContent = models[activeIndex].remark + ' (' + models[activeIndex].model + ')';
+  } else {
+    dot.className = 'status-dot';
+    text.textContent = '未选择';
+  }
+}
+
+function providerLabel(provider) {
+  return providers[provider]?.name || provider || 'OpenAI 兼容';
+}
+
+function updateProviderOptions() {
+  const field = document.getElementById('fieldProvider');
+  if (!field) return;
+  const selected = field.value;
+  const cloudProviders = ['deepseek', 'minimax', 'glm', 'generic'];
+  const localProviders = ['ollama', 'lmstudio', 'jan'];
+  let html = '<optgroup label="云服务">';
+  cloudProviders.forEach(key => {
+    if (providers[key]) html += `<option value="${key}">${providers[key].name}</option>`;
+  });
+  html += '</optgroup><optgroup label="本地模型">';
+  localProviders.forEach(key => {
+    if (providers[key]) html += `<option value="${key}">${providers[key].name}</option>`;
+  });
+  html += '</optgroup>';
+  field.innerHTML = html;
+  field.value = selected;
+}
+
+function updateModelSuggestions() {
+  const provider = document.getElementById('fieldProvider')?.value || 'deepseek';
+  const list = document.getElementById('modelSuggestions');
+  const models = providers[provider]?.models || [];
+  if (!list) return;
+  list.innerHTML = models.map(model => `<option value="${model}"></option>`).join('');
+}
+
+function onProviderChange() {
+  const provider = document.getElementById('fieldProvider').value;
+  const preset = providers[provider] || {};
+  const modelField = document.getElementById('fieldModel');
+  const apiField = document.getElementById('fieldApiUrl');
+  const apiUrlHint = document.getElementById('apiUrlHint');
+  const apiKeyHint = document.getElementById('apiKeyHint');
+  const firstModel = (preset.models || [])[0];
+  updateModelSuggestions();
+  if (firstModel) modelField.value = firstModel;
+  if (preset.default_api_base) apiField.value = preset.default_api_base;
+  const isLocal = ['ollama', 'lmstudio', 'jan'].includes(provider);
+  apiUrlHint.textContent = isLocal ? '（可修改）' : '（预填，不可修改）';
+  apiKeyHint.textContent = isLocal ? '（可选，留空）' : '（必填）';
+}
+
+async function switchModel(index) {
+  try {
+    const res = await fetch(`/api/switch/${index}`, { method: 'POST' });
+    const data = await res.json();
+    activeIndex = index;
+    renderModels();
+    updateStatus();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function showAddModal() {
+  document.getElementById('modalTitle').textContent = '添加模型';
+  document.getElementById('editIndex').value = '';
+  updateProviderOptions();
+  document.getElementById('fieldProvider').value = 'deepseek';
+  updateModelSuggestions();
+  onProviderChange();
+  document.getElementById('fieldRemark').value = 'DeepSeek Flash';
+  document.getElementById('fieldModel').value = 'deepseek-v4-flash';
+  document.getElementById('fieldApiUrl').value = providers.deepseek.default_api_base;
+  document.getElementById('fieldApiKey').value = '';
+  document.getElementById('fieldSystemPrompt').value = '';
+  document.getElementById('fieldShowReasoning').value = 'false';
+  document.getElementById('modelModal').classList.add('show');
+}
+
+function showEditModal(index) {
+  const m = models[index];
+  document.getElementById('modalTitle').textContent = '编辑模型';
+  document.getElementById('editIndex').value = index;
+  updateProviderOptions();
+  document.getElementById('fieldProvider').value = m.provider || 'generic';
+  updateModelSuggestions();
+  onProviderChange();
+  document.getElementById('fieldRemark').value = m.remark;
+  document.getElementById('fieldModel').value = m.model;
+  document.getElementById('fieldApiUrl').value = m.api_url.replace('/v1/chat/completions', '');
+  document.getElementById('fieldApiKey').value = m.api_key;
+  document.getElementById('fieldSystemPrompt').value = m.system_prompt || '';
+  document.getElementById('fieldShowReasoning').value = String(m.show_reasoning);
+  document.getElementById('modelModal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modelModal').classList.remove('show');
+}
+
+async function saveModel() {
+  const idx = document.getElementById('editIndex').value;
+  const provider = document.getElementById('fieldProvider').value;
+  const isLocal = ['ollama', 'lmstudio', 'jan'].includes(provider);
+  const payload = {
+    remark: document.getElementById('fieldRemark').value,
+    model: document.getElementById('fieldModel').value,
+    api_url: document.getElementById('fieldApiUrl').value,
+    api_key: document.getElementById('fieldApiKey').value,
+    provider: provider,
+    system_prompt: document.getElementById('fieldSystemPrompt').value,
+    show_reasoning: document.getElementById('fieldShowReasoning').value === 'true',
+  };
+  if (!payload.remark || !payload.model || !payload.api_url || (!isLocal && !payload.api_key)) {
+    alert('请填写完整');
+    return;
+  }
+	  const providerModels = providers[payload.provider]?.models || [];
+	  if (providerModels.length && !providerModels.includes(payload.model)) {
+	    alert('模型不在预设列表中，请检查厂商和模型名称');
+	    return;
+	  }
+  const url = idx === '' ? '/api/models' : `/api/models/${idx}`;
+  const method = idx === '' ? 'POST' : 'PUT';
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || '保存失败');
+    }
+    closeModal();
+    refreshModels();
+    loadStats();
+  } catch (e) {
+    console.error(e);
+    alert(e.message || '保存失败');
+  }
+}
+
+async function deleteModel(index) {
+  if (!confirm('确认删除？')) return;
+  try {
+    await fetch(`/api/models/${index}`, { method: 'DELETE' });
+    refreshModels();
+  } catch (e) {
+    console.error(e);
+    alert('删除失败');
+  }
+}
+
+async function loadStats() {
+  try {
+    const res = await fetch('/api/stats');
+    const data = await res.json();
+    document.getElementById('statRequests').textContent = data.total_requests ?? 0;
+    document.getElementById('statInputTokens').textContent = data.total_input_tokens ?? 0;
+    document.getElementById('statOutputTokens').textContent = data.total_output_tokens ?? 0;
+  } catch (e) {}
+}
+
+async function loadLogs() {
+  try {
+    const res = await fetch('/api/logs');
+    const data = await res.json();
+    const el = document.getElementById('logList');
+    if (!data.logs || !data.logs.length) {
+      el.innerHTML = '<div style="text-align:center;color:#888;padding:20px;">暂无日志</div>';
+      return;
+    }
+    el.innerHTML = data.logs.map(l => `
+      <div class="log-item ${l.error ? 'error' : ''}">
+        <span class="log-time">${l.time}</span>
+        <span class="log-model">${l.model || ''}</span>
+        <span class="log-msg">${l.msg}</span>
+      </div>
+    `).join('');
+  } catch (e) {}
+}
+
+// 初始化
+refreshModels();
+loadStats();
+loadLogs();
+setInterval(loadLogs, 5000);
+</script>
+</body>
+</html>
