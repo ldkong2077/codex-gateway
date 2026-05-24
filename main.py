@@ -1,27 +1,25 @@
-"""API 中转站 - 主入口"""
-import json
+"""codex-gateway - 主入口"""
 import os
-import sys
-import time
 import uuid
 import webbrowser
 from datetime import datetime
 
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse, FileResponse
+from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 import httpx
 
 from config import (
     load_models, add_model, update_model, delete_model,
     get_stats, update_stats, reset_stats, add_log, get_logs,
     save_active_index, stats as global_stats,
-    PROVIDER_PRESETS,
+    PROVIDER_PRESETS, DEFAULT_PORT,
+    resolve_api_key, mask_api_key,
 )
 
 current_config = None
 
-app = FastAPI(title="API 中转站")
+app = FastAPI(title="codex-gateway")
 
 
 # ========== 静态文件 ==========
@@ -42,7 +40,7 @@ async def list_models():
                 "remark": m.remark,
                 "model": m.model,
                 "api_url": m.api_url,
-                "api_key": m.api_key,
+                "api_key": mask_api_key(m.api_key),
                 "provider": m.provider,
                 "system_prompt": m.system_prompt,
                 "show_reasoning": m.show_reasoning,
@@ -191,6 +189,8 @@ async def proxy_responses(request: Request):
                 if msg["role"] == "system":
                     msg["content"] = config.system_prompt
                     break
+            else:
+                chat_body.setdefault("messages", []).insert(0, {"role": "system", "content": config.system_prompt})
 
         add_log(ts, model_name, f"请求: stream={body.get('stream', False)}, model={body.get('model', '?')}")
 
@@ -212,7 +212,8 @@ async def proxy_responses(request: Request):
 
 
 def _http_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=30.0), verify=False, http2=False)
+    verify_tls = os.environ.get("GATEWAY_VERIFY_TLS", "true").lower() not in ("0", "false", "no")
+    return httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=30.0), verify=verify_tls, http2=False)
 
 
 async def _non_streaming_proxy(chat_body: dict, ts: str, model_name: str, show_reasoning: bool):
@@ -225,7 +226,7 @@ async def _non_streaming_proxy(chat_body: dict, ts: str, model_name: str, show_r
 
     config = models[idx]
     headers = {
-        "Authorization": f"Bearer {config.api_key}",
+        "Authorization": f"Bearer {resolve_api_key(config.api_key)}",
         "Content-Type": "application/json",
     }
     async with _http_client() as client:
@@ -266,7 +267,7 @@ async def _streaming_proxy(chat_body: dict, body: dict, ts: str, model_name: str
 
     config = models[idx]
     headers = {
-        "Authorization": f"Bearer {config.api_key}",
+        "Authorization": f"Bearer {resolve_api_key(config.api_key)}",
         "Content-Type": "application/json",
     }
     rid = "resp_" + uuid.uuid4().hex[:24]
@@ -311,6 +312,8 @@ def _now() -> str:
 def main():
     global current_config
 
+    port = int(os.environ.get("GATEWAY_PORT", str(DEFAULT_PORT)))
+
     models = load_models()
     idx = global_stats.get("active_index", -1)
 
@@ -325,14 +328,16 @@ def main():
         save_active_index(idx)
         print(f"\n✓ 自动选中第一个模型: {current_config.remark}")
     else:
-        print("\n⚠ 暂无模型，请打开 Web 界面添加")
-        print("  http://127.0.0.1:8899")
+        print(f"\n⚠ 暂无模型，请打开 Web 界面添加")
+        print(f"  http://127.0.0.1:{port}")
 
-    web_url = f"http://127.0.0.1:{8899}/"
+    host = os.environ.get("GATEWAY_HOST", "127.0.0.1")
+    display_host = "127.0.0.1" if host == "0.0.0.0" else host
+    web_url = f"http://{display_host}:{port}/"
     print(f"\n{'='*40}")
-    print(f"  API 中转站已启动")
+    print(f"  codex-gateway 已启动")
     print(f"  Web 管理界面: {web_url}")
-    print(f"  Codex 配置: http://127.0.0.1:8899/v1")
+    print(f"  Codex 配置: http://{display_host}:{port}/v1")
     print(f"{'='*40}")
     print()
 
@@ -342,7 +347,7 @@ def main():
     except Exception:
         pass
 
-    uvicorn.run(app, host="127.0.0.1", port=8899, log_level="warning")
+    uvicorn.run(app, host=host, port=port, log_level="warning")
 
 
 if __name__ == "__main__":

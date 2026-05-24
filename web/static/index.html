@@ -201,7 +201,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     </div>
     <div class="form-group">
       <label id="labelApiKey">API Key<span id="apiKeyHint" style="font-weight:normal;color:#888;"></span></label>
-      <input type="password" id="fieldApiKey" placeholder="sk-...">
+      <input type="password" id="fieldApiKey" placeholder="sk-... 或 $MY_API_KEY 引用环境变量">
     </div>
     <div class="form-group">
       <label id="labelSystemPrompt">自定义系统提示词（留空使用原样）</label>
@@ -264,7 +264,7 @@ const i18n = {
     placeholderRemark: '例如：DeepSeek Chat',
     placeholderModel: 'deepseek-v4-flash',
     placeholderApiUrl: 'https://api.deepseek.com',
-    placeholderApiKey: 'sk-...',
+    placeholderApiKey: 'sk-... 或 $MY_API_KEY 引用环境变量',
     placeholderSystemPrompt: '可选，自定义系统提示词',
     optionNo: '否',
     optionYes: '是',
@@ -323,7 +323,7 @@ const i18n = {
     placeholderRemark: 'e.g., DeepSeek Chat',
     placeholderModel: 'deepseek-v4-flash',
     placeholderApiUrl: 'https://api.deepseek.com',
-    placeholderApiKey: 'sk-...',
+    placeholderApiKey: 'sk-... or $MY_API_KEY for env var',
     placeholderSystemPrompt: 'Optional, custom system prompt',
     optionNo: 'No',
     optionYes: 'Yes',

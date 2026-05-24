@@ -6,17 +6,20 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import httpx
+import main as main_module
 from main import app
 
 
 @pytest_asyncio.fixture
-async def client():
+async def client(tmp_path, monkeypatch):
     # 每次测试前清空 models.json 确保独立测试环境
     import config as _config
-    import os
-    if os.path.exists(_config.CONFIG_FILE):
-        os.remove(_config.CONFIG_FILE)
+    config_dir = tmp_path / "config"
+    monkeypatch.setattr(_config, "CONFIG_DIR", str(config_dir))
+    monkeypatch.setattr(_config, "CONFIG_FILE", str(config_dir / "models.json"))
     _config.stats["active_index"] = -1
+    _config.reset_stats()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
 
@@ -224,6 +227,61 @@ async def test_proxy_no_model_selected(client):
 
 
 @pytest.mark.asyncio
+async def test_proxy_non_streaming_forwards_and_converts(client, monkeypatch):
+    """非流式代理应转发 Chat Completions 请求并返回 Responses 格式"""
+    monkeypatch.setenv("TEST_GATEWAY_API_KEY", "resolved-key")
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["url"] = str(request.url)
+        captured["headers"] = dict(request.headers)
+        captured["json"] = json_loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl_test",
+                "created": 123,
+                "model": "deepseek-v4-flash",
+                "choices": [{"message": {"content": "Hello from backend"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7},
+            },
+        )
+
+    monkeypatch.setattr(
+        main_module,
+        "_http_client",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+    await client.post("/api/models", json={
+        "remark": "Proxy Model",
+        "model": "deepseek-v4-flash",
+        "api_url": "https://api.deepseek.com",
+        "api_key": "$TEST_GATEWAY_API_KEY",
+        "provider": "deepseek",
+        "system_prompt": "Configured system prompt",
+        "show_reasoning": False,
+    })
+
+    res = await client.post("/v1/responses", json={
+        "model": "ignored-by-gateway",
+        "input": [{"role": "user", "content": "hi"}],
+        "max_output_tokens": 16,
+    })
+
+    assert res.status_code == 200
+    data = res.json()
+    assert data["object"] == "response"
+    assert data["output"][0]["content"][0]["text"] == "Hello from backend"
+    assert captured["url"] == "https://api.deepseek.com/v1/chat/completions"
+    assert captured["headers"]["authorization"] == "Bearer resolved-key"
+    assert captured["json"]["model"] == "deepseek-v4-flash"
+    assert captured["json"]["max_tokens"] == 16
+    assert captured["json"]["messages"][0] == {"role": "system", "content": "Configured system prompt"}
+    assert captured["json"]["messages"][1] == {"role": "user", "content": "hi"}
+
+
+@pytest.mark.asyncio
 async def test_get_stats(client):
     """获取统计信息"""
     res = await client.get("/api/stats")
@@ -233,6 +291,11 @@ async def test_get_stats(client):
     assert "total_input_tokens" in data
     assert "total_output_tokens" in data
     assert "active_model" in data
+
+
+def json_loads(raw: bytes):
+    import json
+    return json.loads(raw.decode("utf-8"))
 
 
 @pytest.mark.asyncio

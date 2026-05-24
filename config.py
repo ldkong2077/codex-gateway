@@ -1,11 +1,17 @@
 import json
 import os
+import re
 from dataclasses import dataclass, asdict
 from datetime import datetime
 
-CONFIG_DIR = os.path.join(os.path.expanduser("~"), "Documents", "zhongzhuan")
-CONFIG_FILE = os.path.join(CONFIG_DIR, "models.json")
-DEFAULT_PORT = 8899
+CONFIG_DIR = os.path.abspath(
+    os.environ.get(
+        "CODEX_GATEWAY_CONFIG_DIR",
+        os.path.join(os.path.expanduser("~"), "Documents", "zhongzhuan"),
+    )
+)
+CONFIG_FILE = os.path.abspath(os.environ.get("CODEX_GATEWAY_CONFIG_FILE", os.path.join(CONFIG_DIR, "models.json")))
+DEFAULT_PORT = int(os.environ.get("GATEWAY_PORT", "8899"))
 DEFAULT_DEEPSEEK_API_BASE = "https://api.deepseek.com"
 PROVIDER_PRESETS = {
     "deepseek": {
@@ -85,6 +91,27 @@ def reset_stats():
 
 def get_logs() -> list:
     return logs
+
+
+def resolve_api_key(raw_key: str) -> str:
+    """解析 API Key，支持 $ENV_VAR 或 env:ENV_VAR 引用环境变量"""
+    if not raw_key:
+        return raw_key
+    m = re.match(r'^(?:\$|env:)([A-Za-z_][A-Za-z0-9_]*)', raw_key)
+    if m:
+        return os.environ.get(m.group(1), raw_key)
+    return raw_key
+
+
+def mask_api_key(raw_key: str) -> str:
+    """脱敏显示 API Key"""
+    if not raw_key:
+        return ""
+    if re.match(r'^(?:\$|env:)', raw_key):
+        return raw_key
+    if len(raw_key) <= 8:
+        return "***"
+    return raw_key[:4] + "***" + raw_key[-4:]
 
 
 @dataclass

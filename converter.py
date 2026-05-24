@@ -1,16 +1,6 @@
 """Responses API ↔ Chat Completions API 格式转换"""
 import json
 
-
-DEEPSEEK_REASONING_EFFORT_MAP = {
-    "minimal": "high",
-    "low": "high",
-    "medium": "high",
-    "high": "high",
-    "xhigh": "max",
-    "max": "max",
-}
-
 from adapters import get_adapter
 
 

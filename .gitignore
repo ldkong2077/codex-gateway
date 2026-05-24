@@ -44,3 +44,8 @@ htmlcov/
 # Project specific
 *.log
 models.json
+.env
+*.tar.gz
+
+# Local settings
+.claude/
