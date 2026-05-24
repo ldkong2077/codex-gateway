@@ -7,7 +7,7 @@ from datetime import datetime
 CONFIG_DIR = os.path.abspath(
     os.environ.get(
         "CODEX_GATEWAY_CONFIG_DIR",
-        os.path.join(os.path.expanduser("~"), "Documents", "zhongzhuan"),
+        os.path.join(os.path.expanduser("~"), ".config", "codex-gateway"),
     )
 )
 CONFIG_FILE = os.path.abspath(os.environ.get("CODEX_GATEWAY_CONFIG_FILE", os.path.join(CONFIG_DIR, "models.json")))

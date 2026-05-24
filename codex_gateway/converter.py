@@ -1,7 +1,7 @@
 """Responses API ↔ Chat Completions API 格式转换"""
 import json
 
-from adapters import get_adapter
+from .adapters import get_adapter
 
 
 def request_to_chat(body: dict) -> dict:

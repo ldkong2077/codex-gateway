@@ -431,9 +431,32 @@ let providers = {
   generic: { name: 'OpenAI Compatible', default_api_base: '', models: [] },
 };
 
+function gatewayToken() {
+  return localStorage.getItem('codexGatewayToken') || '';
+}
+
+function setGatewayToken(token) {
+  if (token) localStorage.setItem('codexGatewayToken', token);
+}
+
+async function apiFetch(url, options = {}, retry = true) {
+  const headers = new Headers(options.headers || {});
+  const token = gatewayToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  const res = await fetch(url, {...options, headers});
+  if (res.status !== 401 || !retry) return res;
+
+  const nextToken = prompt('Gateway auth token');
+  if (!nextToken) return res;
+  setGatewayToken(nextToken);
+  return apiFetch(url, options, false);
+}
+
 async function refreshModels() {
   try {
-    const res = await fetch('/api/models');
+    const res = await apiFetch('/api/models');
+    if (!res.ok) throw new Error('Failed to load models');
     const data = await res.json();
     models = data.models || [];
     activeIndex = data.active_index ?? -1;
@@ -447,6 +470,16 @@ async function refreshModels() {
   }
 }
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[char]));
+}
+
 function renderModels() {
   const el = document.getElementById('modelList');
   if (!models.length) {
@@ -455,9 +488,9 @@ function renderModels() {
   }
   el.innerHTML = models.map((m, i) => `
     <div class="model-item ${i === activeIndex ? 'active' : ''}" onclick="switchModel(${i})">
-	      <span class="name">${m.remark}</span>
-	      <span class="model-tag">${providerLabel(m.provider)}</span>
-	      <span class="model-tag">${m.model}</span>
+	      <span class="name">${escapeHtml(m.remark)}</span>
+	      <span class="model-tag">${escapeHtml(providerLabel(m.provider))}</span>
+	      <span class="model-tag">${escapeHtml(m.model)}</span>
       <div class="actions" onclick="event.stopPropagation()">
         <button class="btn btn-secondary btn-sm" onclick="showEditModal(${i})">${t('edit')}</button>
         <button class="btn btn-danger btn-sm" onclick="deleteModel(${i})">${t('delete')}</button>
@@ -490,11 +523,11 @@ function updateProviderOptions() {
   const localProviders = ['ollama', 'lmstudio', 'jan'];
   let html = `<optgroup label="${t('cloudService')}">`;
   cloudProviders.forEach(key => {
-    if (providers[key]) html += `<option value="${key}">${providers[key].name}</option>`;
+    if (providers[key]) html += `<option value="${escapeHtml(key)}">${escapeHtml(providers[key].name)}</option>`;
   });
   html += `</optgroup><optgroup label="${t('localModel')}">`;
   localProviders.forEach(key => {
-    if (providers[key]) html += `<option value="${key}">${providers[key].name}</option>`;
+    if (providers[key]) html += `<option value="${escapeHtml(key)}">${escapeHtml(providers[key].name)}</option>`;
   });
   html += '</optgroup>';
   field.innerHTML = html;
@@ -506,7 +539,7 @@ function updateModelSuggestions() {
   const list = document.getElementById('modelSuggestions');
   const models = providers[provider]?.models || [];
   if (!list) return;
-  list.innerHTML = models.map(model => `<option value="${model}"></option>`).join('');
+  list.innerHTML = models.map(model => `<option value="${escapeHtml(model)}"></option>`).join('');
 }
 
 function onProviderChange() {
@@ -527,7 +560,7 @@ function onProviderChange() {
 
 async function switchModel(index) {
   try {
-    const res = await fetch(`/api/switch/${index}`, { method: 'POST' });
+    const res = await apiFetch(`/api/switch/${index}`, { method: 'POST' });
     const data = await res.json();
     activeIndex = index;
     renderModels();
@@ -599,7 +632,7 @@ async function saveModel() {
   const url = idx === '' ? '/api/models' : `/api/models/${idx}`;
   const method = idx === '' ? 'POST' : 'PUT';
   try {
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -620,7 +653,7 @@ async function saveModel() {
 async function deleteModel(index) {
   if (!confirm(t('confirmDelete'))) return;
   try {
-    await fetch(`/api/models/${index}`, { method: 'DELETE' });
+    await apiFetch(`/api/models/${index}`, { method: 'DELETE' });
     refreshModels();
   } catch (e) {
     console.error(e);
@@ -630,7 +663,7 @@ async function deleteModel(index) {
 
 async function loadStats() {
   try {
-    const res = await fetch('/api/stats');
+    const res = await apiFetch('/api/stats');
     const data = await res.json();
     document.getElementById('statRequests').textContent = data.total_requests ?? 0;
     document.getElementById('statInputTokens').textContent = data.total_input_tokens ?? 0;
@@ -651,7 +684,7 @@ function updateReport() {
 async function resetStats() {
   if (!confirm(t('confirmReset'))) return;
   try {
-    const res = await fetch('/api/stats/reset', {method: 'POST'});
+    const res = await apiFetch('/api/stats/reset', {method: 'POST'});
     const data = await res.json();
     loadStats();
     updateReport();
@@ -663,7 +696,7 @@ async function resetStats() {
 
 async function loadLogs() {
   try {
-    const res = await fetch('/api/logs');
+    const res = await apiFetch('/api/logs');
     const data = await res.json();
     const el = document.getElementById('logList');
     if (!data.logs || !data.logs.length) {
@@ -672,9 +705,9 @@ async function loadLogs() {
     }
     el.innerHTML = data.logs.map(l => `
       <div class="log-item ${l.error ? 'error' : ''}">
-        <span class="log-time">${l.time}</span>
-        <span class="log-model">${l.model || ''}</span>
-        <span class="log-msg">${l.msg}</span>
+        <span class="log-time">${escapeHtml(l.time)}</span>
+        <span class="log-model">${escapeHtml(l.model || '')}</span>
+        <span class="log-msg">${escapeHtml(l.msg)}</span>
       </div>
     `).join('');
   } catch (e) {}
@@ -689,7 +722,7 @@ setInterval(loadLogs, 5000);
 
 async function exportConfig() {
   try {
-    const res = await fetch('/api/export');
+    const res = await apiFetch('/api/export');
     const data = await res.json();
     const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
@@ -719,7 +752,7 @@ async function importConfig(fileInput) {
         data.models.forEach((_, i) => apiKeys[i] = apiKey);
       }
 
-      const res = await fetch('/api/import', {
+      const res = await apiFetch('/api/import', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({data, api_keys: apiKeys})

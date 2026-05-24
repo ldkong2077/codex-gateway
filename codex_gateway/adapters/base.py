@@ -37,8 +37,8 @@ def register_adapter(name: str, adapter_class: type[BaseAdapter]) -> None:
 
 def get_adapter(name: str) -> BaseAdapter:
     """获取适配器实例"""
-    adapter_class = _ADAPTERS.get(name.lower(), _ADAPTERS.get("generic", GenericAdapter))
+    adapter_class = _ADAPTERS.get(name.lower())
+    if adapter_class is None:
+        from .generic import GenericAdapter
+        adapter_class = GenericAdapter
     return adapter_class()
-
-
-from adapters.generic import GenericAdapter

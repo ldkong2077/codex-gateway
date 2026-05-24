@@ -2,7 +2,7 @@
 import pytest
 import json
 import asyncio
-from converter import request_to_chat, response_from_chat, stream_convert
+from codex_gateway.converter import request_to_chat, response_from_chat, stream_convert
 
 
 class FakeStream:

@@ -1,6 +1,6 @@
 """Adapter tests - 厂商适配器测试"""
 import pytest
-from config import SUPPORTED_MODELS, _normalize_api_url, _validate_model_name
+from codex_gateway.config import SUPPORTED_MODELS, _normalize_api_url, _validate_model_name
 
 
 # ============================================================================
@@ -50,7 +50,7 @@ def test_validate_model_name_rejects_invalid():
 
 def test_deepseek_adapter():
     """DeepSeek 适配器 - reasoning_split 不应被注入"""
-    from converter import request_to_chat
+    from codex_gateway.converter import request_to_chat
 
     body = {
         'model': 'deepseek-v4-flash',
@@ -63,7 +63,7 @@ def test_deepseek_adapter():
 
 def test_deepseek_adapter_thinking_mode():
     """DeepSeek 适配器 - thinking mode 映射"""
-    from converter import request_to_chat
+    from codex_gateway.converter import request_to_chat
 
     body = {
         'model': 'deepseek-v4-pro',
@@ -77,7 +77,7 @@ def test_deepseek_adapter_thinking_mode():
 
 def test_deepseek_adapter_extra_body_promotion():
     """DeepSeek 适配器 - extra_body 字段提升"""
-    from converter import request_to_chat
+    from codex_gateway.converter import request_to_chat
 
     body = {
         'model': 'deepseek-v4-flash',
@@ -92,7 +92,7 @@ def test_deepseek_adapter_extra_body_promotion():
 
 def test_glm_adapter():
     """GLM 适配器 - 透传模式"""
-    from converter import request_to_chat
+    from codex_gateway.converter import request_to_chat
 
     body = {
         'model': 'glm-4.6',
@@ -106,7 +106,7 @@ def test_glm_adapter():
 
 def test_minimax_adapter():
     """MiniMax 适配器 - 厂商特定选项"""
-    from converter import request_to_chat
+    from codex_gateway.converter import request_to_chat
 
     body = {
         '_provider': 'minimax',
@@ -127,7 +127,7 @@ def test_minimax_adapter():
 
 def test_generic_adapter():
     """通用适配器 - OpenAI 兼容接口"""
-    from converter import request_to_chat
+    from codex_gateway.converter import request_to_chat
 
     body = {
         '_provider': 'generic',
@@ -142,7 +142,7 @@ def test_generic_adapter():
 
 def test_ollama_adapter():
     """Ollama 适配器"""
-    from converter import request_to_chat
+    from codex_gateway.converter import request_to_chat
 
     body = {
         '_provider': 'ollama',
@@ -155,7 +155,7 @@ def test_ollama_adapter():
 
 def test_lmstudio_adapter():
     """LM Studio 适配器"""
-    from converter import request_to_chat
+    from codex_gateway.converter import request_to_chat
 
     body = {
         '_provider': 'lmstudio',
@@ -168,7 +168,7 @@ def test_lmstudio_adapter():
 
 def test_jan_adapter():
     """Jan 适配器"""
-    from converter import request_to_chat
+    from codex_gateway.converter import request_to_chat
 
     body = {
         '_provider': 'jan',

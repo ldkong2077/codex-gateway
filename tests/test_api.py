@@ -7,17 +7,19 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import httpx
-import main as main_module
-from main import app
+from codex_gateway import main as main_module
+from codex_gateway.main import app
 
 
 @pytest_asyncio.fixture
 async def client(tmp_path, monkeypatch):
     # 每次测试前清空 models.json 确保独立测试环境
-    import config as _config
+    from codex_gateway import config as _config
     config_dir = tmp_path / "config"
     monkeypatch.setattr(_config, "CONFIG_DIR", str(config_dir))
     monkeypatch.setattr(_config, "CONFIG_FILE", str(config_dir / "models.json"))
+    monkeypatch.delenv("GATEWAY_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("GATEWAY_ALLOW_INSECURE", raising=False)
     _config.stats["active_index"] = -1
     _config.reset_stats()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
@@ -41,6 +43,33 @@ async def test_list_models_empty(client):
     assert "models" in data
     assert "active_index" in data
     assert "providers" in data
+
+
+@pytest.mark.asyncio
+async def test_auth_token_required_for_protected_routes(client, monkeypatch):
+    """设置 GATEWAY_AUTH_TOKEN 后，受保护端点必须带 Bearer token"""
+    monkeypatch.setenv("GATEWAY_AUTH_TOKEN", "secret-token")
+
+    res = await client.get("/health")
+    assert res.status_code == 200
+
+    res = await client.get("/api/models")
+    assert res.status_code == 401
+
+    res = await client.get("/api/models", headers={"Authorization": "Bearer secret-token"})
+    assert res.status_code == 200
+
+
+def test_public_bind_requires_auth_token(monkeypatch):
+    """公网监听必须配置鉴权令牌，除非显式允许不安全模式"""
+    monkeypatch.delenv("GATEWAY_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("GATEWAY_ALLOW_INSECURE", raising=False)
+
+    with pytest.raises(RuntimeError):
+        main_module.validate_startup_security("0.0.0.0")
+
+    monkeypatch.setenv("GATEWAY_AUTH_TOKEN", "secret-token")
+    main_module.validate_startup_security("0.0.0.0")
 
 
 @pytest.mark.asyncio
@@ -215,7 +244,7 @@ async def test_delete_model_out_of_range(client):
 @pytest.mark.asyncio
 async def test_proxy_no_model_selected(client):
     """未选模型时应返回错误"""
-    import config
+    from codex_gateway import config
     # 强制重置全局状态，确保无模型选中
     config.stats["active_index"] = -1
     res = await client.post("/v1/responses", json={

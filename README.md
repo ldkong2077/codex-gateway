@@ -42,6 +42,7 @@ docker build -t codex-gateway .
 docker run -p 8899:8899 \
   -e GATEWAY_PORT=8899 \
   -e GATEWAY_HOST=0.0.0.0 \
+  -e GATEWAY_AUTH_TOKEN=change-me-long-random-token \
   -e CODEX_GATEWAY_CONFIG_DIR=/data \
   -v codex-gateway-data:/data \
   codex-gateway
@@ -55,7 +56,9 @@ docker run -p 8899:8899 \
 |----------|---------|-------------|
 | `GATEWAY_PORT` | `8899` | Web UI and API listen port |
 | `GATEWAY_HOST` | `127.0.0.1` | Listen host. Use `0.0.0.0` in Docker |
-| `CODEX_GATEWAY_CONFIG_DIR` | `~/Documents/zhongzhuan` | Directory for `models.json` |
+| `GATEWAY_AUTH_TOKEN` | unset | Optional bearer token for `/api/*` and `/v1/*`. Required when binding a public interface |
+| `GATEWAY_ALLOW_INSECURE` | unset | Set to `true` only to allow `0.0.0.0` without `GATEWAY_AUTH_TOKEN` in trusted private environments |
+| `CODEX_GATEWAY_CONFIG_DIR` | `~/.config/codex-gateway` | Directory for `models.json` |
 | `CODEX_GATEWAY_CONFIG_FILE` | `<config_dir>/models.json` | Explicit config file path |
 | `GATEWAY_VERIFY_TLS` | `true` | Verify backend HTTPS certificates |
 
@@ -81,11 +84,15 @@ Add to your Codex config:
       "name": "custom",
       "wire_api": "responses",
       "requires_openai_auth": true,
+      "api_key": "change-me-long-random-token",
       "base_url": "http://127.0.0.1:8899/v1"
     }
   }
 }
 ```
+
+If `GATEWAY_AUTH_TOKEN` is unset for local-only use, omit the `api_key` line.
+When the Web UI receives a 401 response, it prompts for the same gateway token and stores it in browser local storage for later requests.
 
 ## Running Tests
 
@@ -100,6 +107,7 @@ The test suite uses an isolated temporary config path and does not require real 
 
 - Prefer environment-variable API keys (`$DEEPSEEK_API_KEY` or `env:DEEPSEEK_API_KEY`) instead of plaintext keys.
 - Exported configs intentionally omit API keys.
+- Do not expose the service publicly without `GATEWAY_AUTH_TOKEN`; startup refuses public binds without a token unless `GATEWAY_ALLOW_INSECURE=true` is set.
 - HTTPS certificate verification is enabled by default. Set `GATEWAY_VERIFY_TLS=false` only for trusted self-signed local backends.
 
 ## Supported Providers

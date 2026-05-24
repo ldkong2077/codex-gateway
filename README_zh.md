@@ -42,6 +42,7 @@ docker build -t codex-gateway .
 docker run -p 8899:8899 \
   -e GATEWAY_PORT=8899 \
   -e GATEWAY_HOST=0.0.0.0 \
+  -e GATEWAY_AUTH_TOKEN=change-me-long-random-token \
   -e CODEX_GATEWAY_CONFIG_DIR=/data \
   -v codex-gateway-data:/data \
   codex-gateway
@@ -55,7 +56,9 @@ docker run -p 8899:8899 \
 |------|--------|------|
 | `GATEWAY_PORT` | `8899` | Web UI 和 API 监听端口 |
 | `GATEWAY_HOST` | `127.0.0.1` | 监听地址，Docker 中使用 `0.0.0.0` |
-| `CODEX_GATEWAY_CONFIG_DIR` | `~/Documents/zhongzhuan` | `models.json` 配置目录 |
+| `GATEWAY_AUTH_TOKEN` | 未设置 | 可选 Bearer 鉴权令牌，用于 `/api/*` 和 `/v1/*`。绑定公网地址时必须设置 |
+| `GATEWAY_ALLOW_INSECURE` | 未设置 | 仅限可信私有环境：设为 `true` 后允许 `0.0.0.0` 无令牌启动 |
+| `CODEX_GATEWAY_CONFIG_DIR` | `~/.config/codex-gateway` | `models.json` 配置目录 |
 | `CODEX_GATEWAY_CONFIG_FILE` | `<config_dir>/models.json` | 显式指定配置文件路径 |
 | `GATEWAY_VERIFY_TLS` | `true` | 是否校验后端 HTTPS 证书 |
 
@@ -81,11 +84,15 @@ docker run -p 8899:8899 \
       "name": "custom",
       "wire_api": "responses",
       "requires_openai_auth": true,
+      "api_key": "change-me-long-random-token",
       "base_url": "http://127.0.0.1:8899/v1"
     }
   }
 }
 ```
+
+如果本地使用且未设置 `GATEWAY_AUTH_TOKEN`，可以省略 `api_key` 这一行。
+当 Web UI 收到 401 响应时，会提示输入同一个网关令牌，并保存到浏览器 localStorage 供后续请求使用。
 
 ## 运行测试
 
@@ -100,6 +107,7 @@ pytest
 
 - 推荐在 Web UI 中填写环境变量引用（如 `$DEEPSEEK_API_KEY` 或 `env:DEEPSEEK_API_KEY`），避免明文保存 API Key。
 - 导出的配置不会包含 API Key。
+- 不要在未设置 `GATEWAY_AUTH_TOKEN` 时将服务暴露到公网；绑定公网地址且无令牌时程序会拒绝启动，除非显式设置 `GATEWAY_ALLOW_INSECURE=true`。
 - 默认开启 HTTPS 证书校验；仅在可信的自签名本地后端调试时设置 `GATEWAY_VERIFY_TLS=false`。
 
 ## 支持的厂商
