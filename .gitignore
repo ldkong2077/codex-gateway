@@ -21,3 +21,10 @@ venv/
 # Local
 *.corrupt.*.bak
 .workbuddy/
+_private_*/
+参考资料/
+commercial-version/
+node_modules/
+*.pyc
+.aide/
+package-lock.json
