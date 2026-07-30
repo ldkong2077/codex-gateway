@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>codex-gateway</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1 id="headerTitle">codex-gateway</h1>
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <button class="btn btn-secondary btn-sm" onclick="toggleLanguage()" id="langToggleBtn">EN / 中文</button>
+      <button class="btn btn-secondary" onclick="exportConfig()">导出配置</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">导入配置</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importConfig(this)">
+      <button class="btn btn-primary" onclick="showAddModal()" id="addModelBtn">+ 添加模型</button>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <div class="status-text"><span id="currentModelLabel">当前模型：</span><strong id="currentModel">加载中...</strong></div>
+  </div>
+  <div class="error-banner" id="errorBanner" role="alert" aria-live="polite"></div>
+
+  <div class="stats-grid">
+    <div class="stat-item">
+      <div class="stat-value" id="statRequests">0</div>
+      <div class="stat-label" id="labelRequests">调用次数</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statInputTokens">0</div>
+      <div class="stat-label" id="labelInputTokens">输入 Tokens</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statOutputTokens">0</div>
+      <div class="stat-label" id="labelOutputTokens">输出 Tokens</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span id="usageReportTitle">使用报表</span>
+      <button class="btn btn-secondary btn-sm" onclick="resetStats()" id="resetStatsBtn">重置统计</button>
+    </div>
+    <div class="report-grid">
+      <div class="report-item">
+        <div class="report-label" id="reportRequestsLabel">总请求数</div>
+        <div class="report-value" id="reportRequests">0</div>
+      </div>
+      <div class="report-item">
+        <div class="report-label" id="reportInputTokensLabel">输入 Tokens</div>
+        <div class="report-value" id="reportInputTokens">0</div>
+      </div>
+      <div class="report-item">
+        <div class="report-label" id="reportOutputTokensLabel">输出 Tokens</div>
+        <div class="report-value" id="reportOutputTokens">0</div>
+      </div>
+      <div class="report-item">
+        <div class="report-label" id="reportTotalTokensLabel">总 Tokens</div>
+        <div class="report-value" id="reportTotalTokens">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span id="modelListTitle">模型列表</span>
+      <button class="btn btn-secondary btn-sm" onclick="refreshModels()" id="refreshModelsBtn">刷新</button>
+    </div>
+    <div class="model-list" id="modelList" role="listbox" aria-labelledby="modelListTitle">
+      <div style="text-align:center;color:#888;padding:20px;" id="modelLoading">加载中...</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span id="recentLogsTitle">最近请求日志</span>
+      <button class="btn btn-secondary btn-sm" onclick="loadLogs()" id="refreshLogsBtn">刷新</button>
+    </div>
+    <div class="log-list" id="logList" aria-live="polite">
+      <div style="text-align:center;color:#888;padding:20px;" id="noLogs">暂无日志</div>
+    </div>
+  </div>
+</div>
+
+<!-- 添加/编辑模型弹窗 -->
+<div class="modal-overlay" id="modelModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">添加模型</h2>
+    <input type="hidden" id="editIndex">
+    <div class="form-group">
+      <label id="labelRemark" for="fieldRemark">显示名称</label>
+      <input type="text" id="fieldRemark" placeholder="例如：DeepSeek Chat">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label id="labelProvider" for="fieldProvider">厂商类型</label>
+        <select id="fieldProvider" onchange="onProviderChange()"></select>
+      </div>
+      <div class="form-group">
+        <label id="labelShowReasoning" for="fieldShowReasoning">显示思考过程</label>
+        <select id="fieldShowReasoning">
+          <option value="false">否</option>
+          <option value="true">是</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label id="labelModel" for="fieldModel">模型名称</label>
+      <input type="text" id="fieldModel" list="modelSuggestions" placeholder="deepseek-v4-flash">
+      <datalist id="modelSuggestions"></datalist>
+    </div>
+    <div class="form-group">
+      <label id="labelApiUrl" for="fieldApiUrl">API 地址（域名）<span id="apiUrlHint" class="muted-hint"></span></label>
+      <input type="text" id="fieldApiUrl" placeholder="https://api.deepseek.com">
+    </div>
+    <div class="form-group">
+      <label id="labelApiKey" for="fieldApiKey">API Key<span id="apiKeyHint" class="muted-hint"></span></label>
+      <input type="password" id="fieldApiKey" placeholder="sk-... 或 $MY_API_KEY 引用环境变量">
+    </div>
+    <div class="form-group">
+      <label id="labelSystemPrompt" for="fieldSystemPrompt">自定义系统提示词（留空使用原样）</label>
+      <textarea id="fieldSystemPrompt" placeholder="可选，自定义系统提示词"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()" id="cancelBtn">取消</button>
+      <button class="btn btn-primary" onclick="saveModel()" id="saveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

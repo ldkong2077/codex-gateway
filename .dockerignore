@@ -1,0 +1,15 @@
+.git
+.github
+.workbuddy
+.venv
+venv
+__pycache__
+*.py[cod]
+*.egg-info
+build
+dist
+tests
+docs
+.DS_Store
+.pytest_cache
+.ruff_cache
